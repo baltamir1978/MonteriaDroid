@@ -1,7 +1,6 @@
 build/
 captures/
 .cxx/
-data/
 .DS_Store
 .externalNativeBuild/
 .gradle/
