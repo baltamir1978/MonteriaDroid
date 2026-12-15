@@ -13,10 +13,13 @@ host=${host:-aws-1-eu-west-1.pooler.supabase.com}
 conexion="host=$host port=5432 user=postgres.$SUPABASE_PROJECT_REF dbname=postgres sslmode=require"
 psql() { docker run --rm -i -v "$PWD:/repo:ro" -e PGPASSWORD="$SUPABASE_DB_PASSWORD" postgres:17-alpine psql -X "$conexion" "$@"; }
 aplicadas=$(psql -tAc "select version from supabase_migrations.schema_migrations")
+[ -n "${RESET_PREVIO:-}" ] && aplicadas=""
 
 {
     echo '\set ON_ERROR_STOP on'
     echo 'begin;'
+    # Una sola vez: borrar el esquema antiguo («cacería») antes de la migración que lo sustituye.
+    [ -n "${RESET_PREVIO:-}" ] && echo "\\i /repo/supabase/reset-previo.sql"
     for f in supabase/migrations/*.sql; do
         v=$(basename "$f" | cut -d_ -f1)
         echo "$aplicadas" | grep -qx "$v" || echo "\\i /repo/$f"

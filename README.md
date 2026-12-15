@@ -1,7 +1,7 @@
 # Montería
 
-App para organizar monterías y batidas con los amigos: el organizador prepara el cazadero (lindes,
-puestos y punto de reunión), los demás entran con un QR o un código, y durante la cacería cada uno
+App para organizar monterías y batidas con los amigos: el organizador prepara la mancha (lindes,
+armadas, puestos y punto de reunión), los demás entran con un QR o un código, y durante la montería cada uno
 ve en el mapa a quien le toca ver, sabe cuál es su puesto y tiene un chat con avisos rápidos
 (pieza abatida, pieza herida, perro suelto, necesito ayuda, fin de batida).
 
@@ -10,9 +10,11 @@ señal y usa mapas descargados de antemano.
 
 ## Estado
 
-En desarrollo. Está hecha la base de datos (Supabase): cacerías, roles (organizador, postor,
-cazador, perrero, ojeador), quién ve a quién configurable por cacería y posiciones en directo por
-canales privados. La app de Android está por hacer; después vendrá la de iPhone.
+En desarrollo. Está hecha la base de datos (Supabase): monterías, armadas con sus postores,
+roles (organizador, postor, cazador, perrero, ojeador), sorteo de puestos (de una vez o sacando
+papeleta, con puestos fijos), chat general y de armada, quién ve a quién configurable y
+posiciones en directo por canales privados. La app de Android está por hacer; después vendrá la de
+iPhone.
 
 ## Cómo está hecha
 
