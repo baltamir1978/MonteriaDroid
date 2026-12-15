@@ -1,0 +1,25 @@
+# El plan gratuito de Supabase pausa el proyecto tras una semana sin uso. Dos veces por semana se
+# llama a `latido()`, lo único que se puede llamar sin sesión (la URL y la llave publicable son
+# públicas: van dentro de la app). Ojo: GitHub desactiva las tareas programadas de un repositorio
+# con 60 días sin commits; avisa por correo y se reactivan en la pestaña Actions.
+name: Latido de Supabase
+
+on:
+  schedule:
+    - cron: '23 6 * * 1,4'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  latido:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a latido()
+        run: |
+          respuesta=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 -X POST \
+            -H "apikey: sb_publishable_W1i4fTKQCtBUtM-epE9N4g_tMnXPNd4" \
+            -H "Content-Type: application/json" -d '{}' \
+            https://dsspbupsjjnubznmonrn.supabase.co/rest/v1/rpc/latido)
+          echo "$respuesta"
+          test "$respuesta" = '"ok"'

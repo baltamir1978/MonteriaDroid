@@ -314,6 +314,20 @@ begin
     end;
     perform pg_temp.ok(public.estado(c, 999999) -> 's' is null, 'pidiendo desde el último mensaje, no los repite');
 
+    -- Teléfono para SOS por SMS ----------------------------------------------------------------
+    perform pg_temp.como('pos');
+    begin
+        perform public.cambiar_telefono_sos(c, '600 000 000');
+        fallo := false;
+    exception when others then fallo := true;
+    end;
+    perform pg_temp.ok(fallo, 'un postor no pone el teléfono de SOS');
+    perform pg_temp.como('org');
+    perform public.cambiar_telefono_sos(c, '+34 600 00-00.00');
+    perform pg_temp.como('caz1');
+    perform pg_temp.ok(public.estado(c) -> 'k' ->> 'sos' = '+34600000000', 'un cazador recibe el teléfono, limpio');
+    perform pg_temp.ok(public.latido() = 'ok', 'el latido contesta');
+
     -- Terminar ------------------------------------------------------------------------------
     perform pg_temp.como('org');
     perform public.cambiar_estado(c, 'terminada');
