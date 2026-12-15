@@ -31,17 +31,19 @@ El APK de la última versión está en [Releases](https://github.com/baltamir197
   armada colocada, se puede tirar…) que suenan aunque el móvil esté en el bolsillo.
 - **Necesito ayuda**: llega a todos con tu posición; si no sale por internet, la app ofrece mandarlo
   por SMS al teléfono de la montería y llamar al 112.
-- **Sin cobertura**: el mapa de la zona se baja antes de salir, y todo está pensado para 2G
-  (mensajes compactos, una sola conexión, lo perdido se pide al volver la red).
+- **Sin cobertura**: el mapa de la zona se baja antes de salir; lo que no sale (posiciones, mensajes,
+  «necesito ayuda») se guarda en el móvil y se manda solo al volver la red, sin repetirse. Pensada
+  para 2G: quieto en el puesto, el móvil manda una posición cada 2 minutos; andando, cada ~20 m.
+  Una prueba de 5 minutos gastó 17 KB.
+- **Quién ve a quién**: el organizador lo cambia por roles y puede guardarlo para sus próximas
+  monterías.
 
 Mapas del Instituto Geográfico Nacional (topográfico y ortofoto).
 
 ## Estado
 
-**0.2.0** (15-dic-2026). Probada en el emulador contra el servidor con compañeros simulados; falta la
-primera montería de verdad. Lo siguiente: el envío de la posición adaptado a si te mueves o estás
-quieto en el puesto y guardarla sin cobertura, y la tabla de quién ve a quién desde la app. Después,
-la versión de iPhone.
+**0.3.0** (15-dic-2026). Probada en el emulador contra el servidor con compañeros simulados; falta la
+primera montería de verdad. Después, la versión de iPhone.
 
 ## Cómo está hecha
 

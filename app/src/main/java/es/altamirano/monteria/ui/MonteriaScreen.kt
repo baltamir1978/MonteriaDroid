@@ -89,6 +89,7 @@ import es.altamirano.monteria.data.Gps
 import es.altamirano.monteria.data.Nube
 import es.altamirano.monteria.data.Prefs
 import es.altamirano.monteria.data.Red
+import es.altamirano.monteria.data.Salida
 import es.altamirano.monteria.map.Capa
 import es.altamirano.monteria.map.Capas
 import es.altamirano.monteria.map.Estilos
@@ -259,8 +260,10 @@ fun MonteriaScreen(abrirChat: Boolean, onChatAbierto: () -> Unit, onSalir: () ->
                     if (enCurso) items(Catalogo.avisos.filter { !it.interno && !it.deArmada && it.id != "ayuda" && it.id != "fin" }, key = { it.id }) { t ->
                         AssistChip({
                             val pos = miPosicionReciente()
-                            ejecutar { Nube.enviarMensaje(e.monteria.id, e.yo!!.id, null, null, t.id, pos?.first, pos?.second) }
-                            scope.launch { avisos.showSnackbar("«${t.texto}» enviado") }
+                            ejecutar {
+                                Salida.mensaje(e.monteria.id, e.yo!!.id, null, null, t.id, pos?.first, pos?.second)
+                                avisos.showSnackbar("«${t.texto}» enviado")
+                            }
                         }, { Text(t.texto) }, leadingIcon = { Icon(iconoAviso(t.icono), null, Modifier.size(18.dp)) },
                             modifier = Modifier.glass(alpha = 0.9f))
                     }

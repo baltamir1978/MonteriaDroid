@@ -18,9 +18,20 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
   `20261215200000_monteria`: el 15-dic-2026 se rehízo desde cero (sin datos reales) para pasar de
   «cacería» a «montería» y añadir armadas y sorteo; `supabase/reset-previo.sql` es lo que borró el
   esquema anterior (ya aplicado; se guarda por si hay que repetir la jugada). Pruebas:
-  `Tools/probar-bd.sh` (133 comprobaciones de permisos, en una transacción que se deshace) y
+  `Tools/probar-bd.sh` (134 comprobaciones de permisos, en una transacción que se deshace) y
   `Tools/probar-directo.sh` (siete clientes anónimos reales contra Realtime; borra lo que crea).
   Las dos pasan.
+- **App 0.3.0** (15-dic-2026, `versionCode` 3): envío adaptativo (`core/Envio`: quieto, latido cada
+  120 s; moviéndose, cada 20 m + el error y no antes de 10 s; un punto con más de 40 m de error no
+  cuenta como movimiento), cola sin cobertura (`data/Salida`: mensajes y posiciones en ficheros, se
+  reintentan al volver la red y cada 30 s; las posiciones van de una vez con `enviar_posiciones`,
+  aclaradas a una cada 30 s y como mucho 1.500; los mensajes llevan `uid` y se insertan con
+  «on conflict do nothing», migración `20261215230000_mensajes_sin_repetir`), «sin enviar» en el
+  chat, la ayuda también se queda en la cola, la notificación dice cuándo salió la última posición y
+  cuántas esperan, tabla de quién ve a quién (organizador) y datos gastados (`data/Datos`,
+  `TrafficStats` desde que se empezó a compartir). Probado en el emulador: quieta 130 s → 2 envíos;
+  en modo avión, 3 posiciones y un mensaje en cola, y al volver la red sale todo y el mensaje una
+  sola vez; 17 KB en unos 5 min; cambiar una casilla de la visibilidad.
 - **App 0.2.0** (15-dic-2026, `versionCode` 2). Encima de la 0.1.0 (crear/unirse, mapa en directo,
   envío cada 15 s en curso): preparar la mancha (mantener pulsado el mapa: puesto, reunión, linde
   punto a punto; tocar un puesto: número, armada, doblado, poner a alguien, mover, borrar), armadas

@@ -182,20 +182,52 @@ object Nube {
         rpc("cambiar_telefono_sos", buildJsonObject { put("monteria", monteria); put("telefono", telefono) })
     }
 
+    // ---- Quién ve a quién ----
+
+    suspend fun cambiarVisibilidad(monteria: String, rolQueVe: String, rolVisto: String, visible: Boolean) {
+        rpc("cambiar_visibilidad", buildJsonObject {
+            put("monteria", monteria); put("rol_que_ve", rolQueVe); put("rol_visto", rolVisto); put("visible", visible)
+        })
+    }
+
+    suspend fun guardarVisibilidadComoMia(monteria: String) {
+        rpc("guardar_visibilidad_como_mia", buildJsonObject { put("monteria", monteria) })
+    }
+
     // ---- Chat ----
 
-    /** Un mensaje o un aviso, al general (`armada` null) o a una armada; con mi posición si la hay. */
+    /**
+     * Un mensaje o un aviso, al general (`armada` null) o a una armada; con mi posición si la hay.
+     * `uid` lo pone el móvil: si se reintenta (sin cobertura, ver [Salida]), el servidor no lo repite.
+     */
     suspend fun enviarMensaje(monteria: String, yo: String, armada: String?, texto: String?, aviso: String?,
-                              lat: Double? = null, lon: Double? = null) {
+                              lat: Double? = null, lon: Double? = null, uid: String = java.util.UUID.randomUUID().toString()) {
         sesion()
-        cliente.postgrest.from("mensajes").insert(buildJsonObject {
-            put("monteria_id", monteria); put("participante_id", yo)
+        cliente.postgrest.from("mensajes").upsert(buildJsonObject {
+            put("monteria_id", monteria); put("participante_id", yo); put("uid", uid)
             if (armada != null) put("armada_id", armada)
             if (texto != null) put("texto", texto)
             if (aviso != null) put("aviso", aviso)
             if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
+        }) { onConflict = "uid"; ignoreDuplicates = true }
+    }
+
+    /** Lo que se quedó sin mandar, de una vez: sólo el último punto va al directo; todos, al rastro. */
+    suspend fun enviarPosiciones(monteria: String, puntos: List<es.altamirano.monteria.core.Envio.Punto>) {
+        rpc("enviar_posiciones", buildJsonObject {
+            put("monteria", monteria)
+            put("puntos", kotlinx.serialization.json.buildJsonArray {
+                puntos.forEach { p ->
+                    add(kotlinx.serialization.json.buildJsonArray {
+                        add(JsonPrimitive(p.lat)); add(JsonPrimitive(p.lon)); add(JsonPrimitive(p.error)); add(JsonPrimitive(p.t))
+                    })
+                }
+            })
         })
     }
+
+    /** ¿Ha fallado por la red (y vale la pena reintentar) o ha contestado el servidor que no? */
+    fun esDeRed(e: Throwable): Boolean = e !is io.github.jan.supabase.exceptions.RestException
 
     /** El catálogo de avisos (botones de un toque), en orden. */
     suspend fun tiposAviso(): List<JsonObject> {
@@ -207,6 +239,7 @@ object Nube {
     fun explicar(e: Throwable): String {
         val m = e.message.orEmpty()
         return when {
+            e is EnCola -> m
             "código no válido" in m -> "Ese código no es de ninguna montería abierta"
             "sólo el organizador" in m -> "Sólo puede hacerlo el organizador"
             "sin armada o sin postor" in m -> Regex("""(\d+) puestos sin armada o sin postor""").find(m)

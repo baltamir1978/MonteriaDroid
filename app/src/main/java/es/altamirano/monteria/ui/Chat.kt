@@ -69,6 +69,8 @@ import es.altamirano.monteria.data.Catalogo
 import es.altamirano.monteria.data.Gps
 import es.altamirano.monteria.data.Nube
 import es.altamirano.monteria.data.Prefs
+import es.altamirano.monteria.data.Salida
+import androidx.compose.runtime.collectAsState
 import es.altamirano.monteria.data.Visible
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -119,8 +121,12 @@ fun ChatHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onVerEnM
                 armadas.forEachIndexed { i, a -> Tab(pestana == i + 1, { pestana = i + 1 }, text = { Text(a.nombre, maxLines = 1) }) }
             }
             val lista = e.mensajes.filter { it.armada == armada?.n }
+            val pendientes = Salida.mensajes.collectAsState().value.filter { it.monteria == e.monteria.id && it.armada == armada?.id }
             val estado = rememberLazyListState()
-            LaunchedEffect(lista.size, pestana) { if (lista.isNotEmpty()) estado.scrollToItem(lista.size - 1) }
+            LaunchedEffect(lista.size, pendientes.size, pestana) {
+                val n = lista.size + pendientes.size
+                if (n > 0) estado.scrollToItem(n - 1)
+            }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = estado, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (lista.isEmpty()) item {
@@ -128,6 +134,10 @@ fun ChatHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onVerEnM
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(lista, key = { it.id }) { m -> Burbuja(e, m, m.n == yo?.n, onVerEnMapa) }
+                // Lo que aún no ha salido (sin cobertura): se manda solo al volver la red.
+                items(pendientes, key = { it.uid }) { p ->
+                    Burbuja(e, Mensaje(-1, yo?.n, armada?.n, p.texto, p.aviso, p.lat, p.lon, p.cuando / 1000), true, onVerEnMapa, sinEnviar = true)
+                }
             }
             // Avisos de un toque.
             val avisos = Catalogo.avisos.filter { !it.interno && it.id != "ayuda" &&
@@ -137,7 +147,7 @@ fun ChatHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onVerEnM
                 items(avisos, key = { it.id }) { t ->
                     AssistChip({
                         val pos = miPosicionReciente()
-                        ejecutar { Nube.enviarMensaje(e.monteria.id, yo.id, armada?.id, null, t.id, pos?.first, pos?.second) }
+                        ejecutar { Salida.mensaje(e.monteria.id, yo.id, armada?.id, null, t.id, pos?.first, pos?.second) }
                     }, { Text(t.texto) }, leadingIcon = { Icon(iconoAviso(t.icono), null, Modifier.size(18.dp)) },
                         colors = if (t.urgente) AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
                                  else AssistChipDefaults.assistChipColors())
@@ -148,7 +158,7 @@ fun ChatHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onVerEnM
                     placeholder = { Text(if (armada == null) "Mensaje a todos" else "Mensaje a ${armada.nombre}") }, maxLines = 4)
                 IconButton({
                     val t = texto.trim(); texto = ""
-                    ejecutar { Nube.enviarMensaje(e.monteria.id, yo.id, armada?.id, t, null) }
+                    ejecutar { Salida.mensaje(e.monteria.id, yo.id, armada?.id, t, null) }
                 }, enabled = texto.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar") }
             }
         }
@@ -156,7 +166,7 @@ fun ChatHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onVerEnM
 }
 
 @Composable
-private fun Burbuja(e: EstadoMonteria, m: Mensaje, mio: Boolean, onVerEnMapa: (Double, Double) -> Unit) {
+private fun Burbuja(e: EstadoMonteria, m: Mensaje, mio: Boolean, onVerEnMapa: (Double, Double) -> Unit, sinEnviar: Boolean = false) {
     val tipo = Catalogo.de(m.aviso)
     val quien = m.n?.let { e.participantes[it]?.nombre } ?: "?"
     val hora = Instant.ofEpochSecond(m.t).atZone(ZoneId.systemDefault()).format(HORA)
@@ -169,7 +179,8 @@ private fun Burbuja(e: EstadoMonteria, m: Mensaje, mio: Boolean, onVerEnMapa: (D
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mio && tipo == null) Arrangement.End else Arrangement.Start) {
         Column(Modifier.background(fondo, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text("$quien · $hora", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$quien · $hora" + if (sinEnviar) " · sin enviar" else "", style = MaterialTheme.typography.labelSmall,
+                color = if (sinEnviar) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             if (tipo != null && !tipo.interno) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(iconoAviso(tipo.icono), null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
                 Text(tipo.texto, fontWeight = FontWeight.Bold)
@@ -219,7 +230,7 @@ fun AyudaDialogo(e: EstadoMonteria, onCerrar: () -> Unit) {
                         CircularProgressIndicator(Modifier.size(24.dp)); Spacer(Modifier.width(12.dp)); Text("Enviando…")
                     }
                     "enviado" -> Text("Les ha llegado a todos. Si es grave, llama también al 112.")
-                    else -> Text(if (sos != null) "Puedes mandarlo por SMS al teléfono de la montería ($sos): sale aunque no haya datos." +
+                    else -> Text("Se seguirá intentando solo. " + if (sos != null) "Mientras, puedes mandarlo por SMS al teléfono de la montería ($sos): sale aunque no haya datos." +
                         " Si es grave, llama al 112." else "La montería no tiene teléfono de SOS. Si es grave, llama al 112.")
                 }
             }
@@ -230,8 +241,10 @@ fun AyudaDialogo(e: EstadoMonteria, onCerrar: () -> Unit) {
                     fase = "enviando"
                     val yo = e.yo ?: return@TextButton
                     scope.launch {
+                        // Queda en la cola antes de intentarlo: aunque aquí se dé por perdido a los 10 s
+                        // (y se ofrezca el SMS), se seguirá reintentando y llegará al volver la red.
                         fase = runCatching {
-                            withTimeout(10_000) { Nube.enviarMensaje(e.monteria.id, yo.id, null, null, "ayuda", pos?.first, pos?.second) }
+                            withTimeout(10_000) { Salida.mensaje(e.monteria.id, yo.id, null, null, "ayuda", pos?.first, pos?.second) }
                         }.fold({ "enviado" }, { "fallo" })
                     }
                 }) { Text("Pedir ayuda", color = MaterialTheme.colorScheme.error) }

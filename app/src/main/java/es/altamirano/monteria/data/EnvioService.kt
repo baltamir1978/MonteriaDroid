@@ -7,20 +7,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.SystemClock
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import es.altamirano.monteria.R
+import es.altamirano.monteria.core.Envio
 import es.altamirano.monteria.core.Estado
 import es.altamirano.monteria.ui.MainActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /**
  * Comparte mi posición mientras la montería está en curso, también con la pantalla apagada: servicio
@@ -28,46 +26,62 @@ import java.time.Instant
  * (con la app delante: así no hace falta el permiso de ubicación en segundo plano) y se para solo
  * cuando la montería deja de estar en curso o se cierra.
  *
- * 0.1: una posición cada [INTERVALO_MS] si hay una reciente. El envío adaptativo (casi nada en el
- * puesto) y la cola sin cobertura llegan en la 0.5.
+ * Cuándo se manda lo decide [Envio]: quieto, un latido cada 2 min; moviéndose, cada ~20 m. Lo que no
+ * sale por falta de cobertura queda en la cola de [Salida] y se manda de una vez al volver la red. La
+ * notificación dice cuándo salió la última y cuántas esperan.
  */
 class EnvioService : LifecycleService() {
     private var bucle: Job? = null
+    private var ultimaEnviada: Envio.Punto? = null
+    private var ultimaHora = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         val monteria = intent?.getStringExtra(EXTRA_MONTERIA) ?: Directo.abiertaId
         if (monteria == null) { stopSelf(); return START_NOT_STICKY }
-        startForeground(NOTIFICACION, notificacion(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        startForeground(NOTIFICACION, notificacion(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         Gps.acquire("envio")
+        Datos.empezar(this, monteria)
         bucle?.cancel()
         bucle = lifecycleScope.launch {
-            // Mi posición en mi propio mapa, al momento.
-            launch { Gps.posicion.collect { l -> if (l != null) Directo.miPosicion(l) } }
-            var ultimaEnviada = 0L
+            launch {
+                Gps.posicion.collect { l ->
+                    if (l == null) return@collect
+                    Directo.miPosicion(l)
+                    val e = Directo.estado.value
+                    if (e == null || e.monteria.id != monteria || e.monteria.estado != Estado.EN_CURSO) return@collect
+                    val p = Envio.Punto(l.latitude, l.longitude, if (l.hasAccuracy()) l.accuracy else null, l.time / 1000)
+                    val ahora = System.currentTimeMillis() / 1000
+                    if (!Envio.toca(ultimaEnviada, p, ahora)) return@collect
+                    ultimaEnviada = p
+                    if (Salida.posicion(monteria, p) == Envio2.ENVIADO) ultimaHora = ahora
+                    actualizarNotificacion(monteria)
+                }
+            }
+            // Vigilar que siga en curso (si no, a los 10 s se para) y refrescar la notificación.
             while (isActive) {
+                delay(10_000)
                 val e = Directo.estado.value
                 if (e == null || e.monteria.id != monteria || e.monteria.estado != Estado.EN_CURSO) {
-                    // Montería cerrada o ya no en curso: si al rato sigue igual, se para.
                     delay(10_000)
                     val otra = Directo.estado.value
                     if (otra == null || otra.monteria.id != monteria || otra.monteria.estado != Estado.EN_CURSO) break
-                    continue
                 }
-                val l = Gps.posicion.value
-                val reciente = l != null && SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos < 60_000_000_000L
-                if (reciente && l!!.elapsedRealtimeNanos != ultimaEnviada) {
-                    runCatching {
-                        Nube.enviarPosicion(monteria, l.latitude, l.longitude,
-                            if (l.hasAccuracy()) l.accuracy else null, Instant.ofEpochMilli(l.time).toString())
-                        ultimaEnviada = l.elapsedRealtimeNanos
-                    }.onFailure { Log.w("Envio", "enviar_posicion", it) }
-                }
-                delay(INTERVALO_MS)
+                actualizarNotificacion(monteria)
             }
             stopSelf()
         }
         return START_STICKY
+    }
+
+    private fun actualizarNotificacion(monteria: String) {
+        val cola = Salida.posiciones.value[monteria].orEmpty().size
+        val hace = if (ultimaHora == 0L) null else System.currentTimeMillis() / 1000 - ultimaHora
+        val texto = buildString {
+            append(if (hace == null) "Esperando al GPS" else "Última posición enviada " + es.altamirano.monteria.ui.hace(hace))
+            if (cola > 0) append(" · $cola sin enviar (sin cobertura)")
+        }
+        runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICACION, notificacion(texto)) }
     }
 
     override fun onDestroy() {
@@ -76,7 +90,7 @@ class EnvioService : LifecycleService() {
         super.onDestroy()
     }
 
-    private fun notificacion(): Notification {
+    private fun notificacion(estado: String?): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CANAL, "Compartiendo posición", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Mientras la montería está en curso"
@@ -88,7 +102,8 @@ class EnvioService : LifecycleService() {
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_notificacion)
             .setContentTitle(nombre)
-            .setContentText("Compartiendo tu posición con la montería")
+            .setContentText(estado ?: "Compartiendo tu posición con la montería")
+            .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setContentIntent(abrir)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -99,7 +114,6 @@ class EnvioService : LifecycleService() {
         private const val CANAL = "envio"
         private const val NOTIFICACION = 1
         private const val EXTRA_MONTERIA = "monteria"
-        const val INTERVALO_MS = 15_000L
 
         fun arrancar(context: Context, monteria: String) {
             ContextCompat.startForegroundService(context,

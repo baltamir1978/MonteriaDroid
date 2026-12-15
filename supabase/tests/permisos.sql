@@ -279,6 +279,17 @@ begin
     perform pg_temp.ok((select count(*) from public.mensajes s where s.armada_id = ar_a) = 2,
                        'el organizador lee todas las armadas');
 
+    -- Un mensaje reintentado (mismo uid) no se repite.
+    perform pg_temp.como('caz1');
+    insert into public.mensajes (monteria_id, participante_id, texto, uid)
+    values (m, (ids ->> 'caz1')::uuid, 'Reintentado', '11111111-1111-1111-1111-111111111111');
+    insert into public.mensajes (monteria_id, participante_id, texto, uid)
+    values (m, (ids ->> 'caz1')::uuid, 'Reintentado', '11111111-1111-1111-1111-111111111111')
+    on conflict (uid) do nothing;
+    perform pg_temp.ok((select count(*) from public.mensajes s where s.texto = 'Reintentado') = 1,
+                       'un mensaje reintentado con el mismo uid no se repite');
+    perform pg_temp.como('org');
+
     -- Canales -------------------------------------------------------------------------------
     perform pg_temp.ok(privado.puede_escuchar('c:' || cod), 'un miembro escucha el canal de la montería');
     perform pg_temp.ok(not privado.puede_escuchar('c:' || cod || ':cazador'), 'un tema mal formado, no');

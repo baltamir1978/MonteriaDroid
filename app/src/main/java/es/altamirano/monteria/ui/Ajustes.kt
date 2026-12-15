@@ -25,7 +25,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +43,32 @@ import es.altamirano.monteria.core.EstadoMonteria
 import es.altamirano.monteria.core.Roles
 import es.altamirano.monteria.data.Nube
 
-/** La montería: invitar, empezar y terminar, teléfono de SOS y salirse. */
+/**
+ * Quién ve la posición de quién (sólo el organizador): una fila por rol con los roles que ve. Lo
+ * aplica el servidor (el móvil de quien no debe ver a alguien ni recibe su posición). Además, cada
+ * cazador ve siempre a los postores de su armada, y cada uno a sí mismo.
+ */
+@Composable
+private fun Visibilidad(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit) {
+    Text("Quién ve a quién en el mapa", fontWeight = FontWeight.Bold)
+    Text("Toca para cambiarlo. Los avisos y el chat general llegan a todos igualmente.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Roles.SERIE.forEach { q ->
+        Text("${Roles.nombre(q)}${if (q.endsWith("r")) "es" else "s"} ven a:", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Roles.SERIE.forEach { v ->
+                val si = (q to v) in e.visibilidad
+                FilterChip(si, { ejecutar { Nube.cambiarVisibilidad(e.monteria.id, q, v, !si) } },
+                    { Text(Roles.nombre(v) + if (v.endsWith("r")) "es" else "s") })
+            }
+        }
+    }
+    TextButton({ ejecutar { Nube.guardarVisibilidadComoMia(e.monteria.id) } }) {
+        Text("Usar esta tabla en mis próximas monterías")
+    }
+}
+
+/** La montería: invitar, empezar y terminar, teléfono de SOS, quién ve a quién y salirse. */
 @Composable
 fun MonteriaHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onQr: () -> Unit,
                  onSalida: () -> Unit, onCerrar: () -> Unit) {
@@ -86,7 +115,20 @@ fun MonteriaHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onQr
                 }
             }
 
+            if (e.organizador() && e.monteria.estado != Estado.TERMINADA) {
+                HorizontalDivider()
+                Visibilidad(e, ejecutar)
+            }
+
             HorizontalDivider()
+            val gastados = es.altamirano.monteria.data.Datos.gastados(LocalContext.current, e.monteria.id)
+            if (gastados != null) Text("Datos gastados desde que empezaste a compartir: " +
+                if (gastados < 1_048_576) "${gastados / 1024} KB" else String.format(java.util.Locale.forLanguageTag("es-ES"), "%.1f MB", gastados / 1_048_576.0),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val sinEnviar = es.altamirano.monteria.data.Salida.posiciones.collectAsState().value[e.monteria.id].orEmpty().size +
+                es.altamirano.monteria.data.Salida.mensajes.collectAsState().value.count { it.monteria == e.monteria.id }
+            if (sinEnviar > 0) Text("$sinEnviar cosas sin enviar por falta de cobertura: saldrán solas al volver la red.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             val unicoOrganizador = e.miRol == Roles.ORGANIZADOR && e.participantes.values.count { it.rol == Roles.ORGANIZADOR } == 1
             if (!unicoOrganizador) TextButton({ salir = true }) { Text("Salirme de esta montería", color = MaterialTheme.colorScheme.error) }
         }
