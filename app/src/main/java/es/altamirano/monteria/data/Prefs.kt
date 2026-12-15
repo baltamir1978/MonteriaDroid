@@ -22,6 +22,10 @@ class Prefs(context: Context) {
         get() = sp.getString("mapa", "topo") ?: "topo"
         set(v) = sp.edit { putString("mapa", v) }
 
+    /** El último mensaje leído del chat de cada montería (para el número de «sin leer»). */
+    fun visto(monteria: String): Long = sp.getLong("visto:$monteria", 0L)
+    fun guardarVisto(monteria: String, id: Long) = sp.edit { putLong("visto:$monteria", id) }
+
     /** Teléfono de SOS de cada montería, guardado al entrar (para tenerlo sin datos). */
     fun sos(monteria: String): String? = sp.getString("sos:$monteria", null)
     fun guardarSos(monteria: String, telefono: String?) =

@@ -1,5 +1,6 @@
 package es.altamirano.monteria.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -18,14 +19,27 @@ import es.altamirano.monteria.core.Estado
 import es.altamirano.monteria.data.Directo
 import es.altamirano.monteria.data.EnvioService
 import es.altamirano.monteria.data.Prefs
+import es.altamirano.monteria.data.Visible
 
 /**
  * Dos pantallas: el inicio (mis monterías, crear, unirme) y la montería abierta. Al abrir la app se
  * vuelve a la montería en la que se estaba.
  */
 class MainActivity : ComponentActivity() {
+    /** Abrir el chat (al tocar la notificación de un mensaje). */
+    private val abrirChat = mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_CHAT, false)) abrirChat.value = true
+    }
+
+    override fun onStart() { super.onStart(); Visible.app = true }
+    override fun onStop() { Visible.app = false; super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent?.getBooleanExtra(EXTRA_CHAT, false) == true) abrirChat.value = true
         enableEdgeToEdge()
         val prefs = Prefs(this)
         if (Directo.abiertaId == null) prefs.abierta?.let { Directo.abrir(it) }
@@ -51,9 +65,9 @@ class MainActivity : ComponentActivity() {
                         // Con la montería en curso, salir deja de compartir la posición: preguntar.
                         if (estado?.monteria?.estado == Estado.EN_CURSO) confirmarSalir = true else salir()
                     }
-                    MonteriaScreen(onSalir = {
+                    MonteriaScreen(abrirChat.value, onChatAbierto = { abrirChat.value = false }, onSalir = {
                         if (estado?.monteria?.estado == Estado.EN_CURSO) confirmarSalir = true else salir()
-                    })
+                    }, onSalida = { salir() })
                 }
                 if (confirmarSalir) AlertDialog(
                     onDismissRequest = { confirmarSalir = false },
@@ -64,5 +78,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_CHAT = "chat"
     }
 }

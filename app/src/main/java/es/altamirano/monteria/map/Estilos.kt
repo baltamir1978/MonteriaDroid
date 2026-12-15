@@ -44,6 +44,14 @@ object Estilos {
 
     fun uri(capa: Capa) = "file://" + File(dir, "${capa.clave}.json").absolutePath
 
+    /**
+     * El estilo para las descargas: el descargador de MapLibre sólo pide los estilos por HTTP (con
+     * `file://` se queda en «0 de 1», visto en GpsDroid). Los publicados en el repositorio
+     * (`estilos/<capa>.json`) son iguales a [json] (lo vigila `EstilosTest`); las teselas se guardan
+     * por su URL, así que sirven al pintar con el fichero local.
+     */
+    fun uriDescarga(capa: Capa) = "https://raw.githubusercontent.com/baltamir1978/MonteriaDroid/main/estilos/${capa.clave}.json"
+
     internal fun json(capa: Capa): String {
         val id = "ign-${capa.clave}"
         val fondo = if (capa == Capa.ORTO) "#5a6250" else "#ece9df"

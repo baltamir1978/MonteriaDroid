@@ -29,7 +29,7 @@ class Capas {
 
     fun instalar(st: Style) {
         estilo = st
-        listOf(LINDES, RASTROS, PUESTOS, GENTE).forEach { if (st.getSource(it) == null) st.addSource(GeoJsonSource(it)) }
+        listOf(LINDES, RASTROS, PUESTOS, GENTE, BORRADOR).forEach { if (st.getSource(it) == null) st.addSource(GeoJsonSource(it)) }
         val blanco = android.graphics.Color.WHITE
         val color = Expression.toColor(Expression.get("color"))
         st.addLayer(LineLayer("$LINDES-l", LINDES).withProperties(
@@ -51,7 +51,27 @@ class Capas {
             P.textField(Expression.get("nombre")), P.textFont(arrayOf(Capa.FUENTE)), P.textSize(12f),
             P.textColor(color), P.textHaloColor(blanco), P.textHaloWidth(2f),
             P.textAnchor(Property.TEXT_ANCHOR_TOP), P.textOffset(arrayOf(0f, 1.0f)), P.textOptional(true)))
+        // La linde que se está dibujando (puntos tocados y la línea que los une) y la marca elegida.
+        st.addLayer(LineLayer("$BORRADOR-l", BORRADOR).withProperties(
+            P.lineColor(Colores.argb(Colores.LINDE)), P.lineWidth(3f), P.lineOpacity(0.7f)))
+        st.addLayer(CircleLayer("$BORRADOR-c", BORRADOR).withProperties(
+            P.circleColor(Colores.argb(Colores.LINDE)), P.circleRadius(5f), P.circleStrokeColor(blanco), P.circleStrokeWidth(2f)))
         ultimo?.let { pintar(it, ahora) }
+        pintarBorrador(borrador, elegida)
+    }
+
+    private var borrador: List<Pair<Double, Double>> = emptyList()
+    private var elegida: Pair<Double, Double>? = null
+
+    /** La linde a medio dibujar (lat, lon) y el punto de la marca elegida (para resaltarla). */
+    fun pintarBorrador(puntos: List<Pair<Double, Double>>, elegida: Pair<Double, Double>?) {
+        borrador = puntos
+        this.elegida = elegida
+        val pts = puntos.map { Point.fromLngLat(it.second, it.first) }
+        val f = pts.map { Feature.fromGeometry(it) }.toMutableList()
+        if (pts.size >= 2) f += Feature.fromGeometry(LineString.fromLngLats(pts))
+        elegida?.let { (lat, lon) -> f += Feature.fromGeometry(Point.fromLngLat(lon, lat)) }
+        fuente(BORRADOR)?.setGeoJson(FeatureCollection.fromFeatures(f))
     }
 
     fun soltar() { estilo = null }
@@ -73,10 +93,10 @@ class Capas {
                 return Point.fromLngLat(lon, lat)
             }
             when (m.geometria["type"]?.jsonPrimitive?.content) {
-                "LineString" -> Feature.fromGeometry(LineString.fromLngLats(c.mapNotNull { pt(it) }))
+                "LineString" -> Feature.fromGeometry(LineString.fromLngLats(c.mapNotNull { pt(it) })).apply { addStringProperty("id", m.id) }
                 // El polígono se pinta como su contorno.
                 "Polygon" -> c.firstOrNull()?.jsonArray?.let { anillo ->
-                    Feature.fromGeometry(LineString.fromLngLats(anillo.mapNotNull { pt(it) }))
+                    Feature.fromGeometry(LineString.fromLngLats(anillo.mapNotNull { pt(it) })).apply { addStringProperty("id", m.id) }
                 }
                 else -> null
             }
@@ -88,6 +108,7 @@ class Capas {
             Feature.fromGeometry(Point.fromLngLat(lon, lat)).apply {
                 addStringProperty("color", if (m.tipo == "reunion") Colores.REUNION else e.armadaDe(m)?.color ?: Colores.NARANJA)
                 addStringProperty("rotulo", if (m.tipo == "reunion") "R" else m.numero?.toString() ?: m.nombre ?: "")
+                addStringProperty("id", m.id)
             }
         }
         fuente(PUESTOS)?.setGeoJson(FeatureCollection.fromFeatures(puestos))
@@ -125,6 +146,9 @@ class Capas {
         const val PUESTOS = "puestos"
         const val GENTE = "gente"
         const val GENTE_CAPA = "gente-c"
+        const val BORRADOR = "borrador"
+        /** Capas que se pueden tocar (su `id` es el de la marca). */
+        val TOCABLES = arrayOf("$PUESTOS-c", "$LINDES-l")
         /** Una posición de hace más de esto se pinta desvaída. */
         const val VIEJO_S = 180L
     }

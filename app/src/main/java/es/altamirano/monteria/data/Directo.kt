@@ -5,6 +5,7 @@ import android.location.Location
 import android.util.Log
 import es.altamirano.monteria.core.Estado
 import es.altamirano.monteria.core.EstadoMonteria
+import es.altamirano.monteria.core.Mensaje
 import es.altamirano.monteria.core.Posicion
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.Realtime
@@ -17,7 +18,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -55,6 +58,14 @@ object Directo {
     /** El último error al cargar (para enseñarlo); null si fue bien. */
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _llegados = MutableSharedFlow<Mensaje>(extraBufferCapacity = 32)
+    /** Los mensajes que llegan en directo (no los de la carga): para avisar. */
+    val llegados: SharedFlow<Mensaje> = _llegados
+
+    private val _puestoCambiado = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    /** «Ahora estás en el puesto 12 (Armada del Collado)» cuando me cambian de puesto. */
+    val puestoCambiado: SharedFlow<String> = _puestoCambiado
+
     private var abierta: String? = null
     private var trabajo: Job? = null
     private val canales = mutableMapOf<String, Pair<RealtimeChannel, List<Job>>>()
@@ -71,6 +82,7 @@ object Directo {
         abierta = id
         prefs.abierta = id
         _error.value = null
+        scope.launch { Catalogo.actualizar() }
         trabajo = scope.launch { bucle(id) }
     }
 
@@ -107,7 +119,9 @@ object Directo {
                 when (s) {
                     Realtime.Status.CONNECTED -> {
                         _red.value = Red.EN_LINEA
-                        if (estuvoCaido) cargar(id, completo = false)
+                        // Lo perdido se pide cuando el canal de la montería vuelve a estar suscrito
+                        // (ver `unir`); si no hay canal todavía, aquí.
+                        if (estuvoCaido && canales.keys.none { it.startsWith("c:") }) cargar(id, completo = false)
                         estuvoCaido = false
                     }
                     Realtime.Status.DISCONNECTED -> { _red.value = Red.SIN_RED; estuvoCaido = true }
@@ -159,11 +173,37 @@ object Directo {
         }
         val jobs = eventos.map { ev ->
             scope.launch {
-                canal.broadcastFlow<JsonObject>(ev).collect { d -> _estado.update { it?.aplicar(ev, d) } }
+                canal.broadcastFlow<JsonObject>(ev).collect { d -> recibir(ev, d) }
             }
         }
-        canales[tema] = canal to jobs
+        // El canal de la montería: cada vez que vuelve a quedar suscrito tras un corte (el WebSocket se
+        // reconecta antes y los canales se vuelven a unir después), pedir lo que haya cambiado en medio.
+        val seguimiento = if (tema[0] == 'c') scope.launch {
+            var veces = 0
+            canal.status.collect { st ->
+                if (st == RealtimeChannel.Status.SUBSCRIBED && veces++ > 0) abierta?.let { cargar(it, completo = false) }
+            }
+        } else null
+        canales[tema] = canal to (jobs + listOfNotNull(seguimiento))
         canal.subscribe()
+    }
+
+    private fun recibir(ev: String, d: JsonObject) {
+        val antes = _estado.value ?: return
+        val despues = antes.aplicar(ev, d)
+        _estado.value = despues
+        if (ev == "s") EstadoMonteria.mensajeDe(d)?.let { m ->
+            if (antes.mensajes.none { it.id == m.id }) _llegados.tryEmit(m)
+        }
+        if (ev == "p") {
+            val yoAntes = antes.yo
+            val yo = despues.yo
+            if (yoAntes != null && yo != null && yoAntes.puesto != yo.puesto) {
+                val p = despues.puestoDe(yo)
+                _puestoCambiado.tryEmit(if (p == null) "Te han quitado el puesto" else
+                    "Ahora estás en el puesto ${p.numero ?: p.nombre ?: "?"}" + (despues.armadaDe(p)?.let { " (${it.nombre})" } ?: ""))
+            }
+        }
     }
 
     /** Mi posición, al momento en mi mapa (a los demás les llega por el servidor). */

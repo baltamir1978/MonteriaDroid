@@ -1,0 +1,115 @@
+package es.altamirano.monteria.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import es.altamirano.monteria.core.Estado
+import es.altamirano.monteria.core.EstadoMonteria
+import es.altamirano.monteria.core.Roles
+import es.altamirano.monteria.data.Nube
+
+/** La montería: invitar, empezar y terminar, teléfono de SOS y salirse. */
+@Composable
+fun MonteriaHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onQr: () -> Unit,
+                 onSalida: () -> Unit, onCerrar: () -> Unit) {
+    var confirmar by remember { mutableStateOf<Estado?>(null) }
+    var salir by remember { mutableStateOf(false) }
+    var telefono by remember(e.monteria.sos) { mutableStateOf(e.monteria.sos ?: "") }
+    ModalBottomSheet(onDismissRequest = onCerrar) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(e.monteria.nombre, style = MaterialTheme.typography.titleLarge)
+            Text("${e.monteria.fecha} · ${e.monteria.estado.texto} · código ${e.monteria.codigo}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton(onQr) { Icon(Icons.Default.QrCode2, null); Spacer(Modifier.width(8.dp)); Text("Invitar (QR y código)") }
+
+            if (e.organizador()) {
+                HorizontalDivider()
+                when (e.monteria.estado) {
+                    Estado.PREPARADA -> {
+                        val sinPostor = e.marcas.values.count { m -> m.tipo == "puesto" && e.armadaDe(m)?.postores.isNullOrEmpty() }
+                        if (sinPostor > 0) Text("Hay $sinPostor puestos sin armada o sin postor: arréglalo en «Mancha» antes de empezar.",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Button({ confirmar = Estado.EN_CURSO }, enabled = sinPostor == 0) {
+                            Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Empezar la montería")
+                        }
+                    }
+                    Estado.EN_CURSO -> Button({ confirmar = Estado.TERMINADA },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)) {
+                        Icon(Icons.Default.Flag, null); Spacer(Modifier.width(8.dp)); Text("Terminar la montería")
+                    }
+                    Estado.TERMINADA -> Text("Terminada: se puede repasar 30 días y después se borra sola.")
+                }
+                if (e.monteria.estado != Estado.TERMINADA) {
+                    HorizontalDivider()
+                    Text("Teléfono de SOS", fontWeight = FontWeight.Bold)
+                    Text("Si «Necesito ayuda» no sale por internet, el móvil ofrece mandarlo por SMS a este teléfono (el tuyo o el de quien se quede en el coche).",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row {
+                        OutlinedTextField(telefono, { telefono = it.filter { c -> c.isDigit() || c in "+ " }.take(20) }, Modifier.weight(1f),
+                            label = { Text("+34 600 000 000") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        TextButton({ ejecutar { Nube.cambiarTelefonoSos(e.monteria.id, telefono.ifBlank { null }) } },
+                            enabled = telefono.filter { it.isDigit() } != (e.monteria.sos ?: "").filter { it.isDigit() }) { Text("Guardar") }
+                    }
+                }
+            }
+
+            HorizontalDivider()
+            val unicoOrganizador = e.miRol == Roles.ORGANIZADOR && e.participantes.values.count { it.rol == Roles.ORGANIZADOR } == 1
+            if (!unicoOrganizador) TextButton({ salir = true }) { Text("Salirme de esta montería", color = MaterialTheme.colorScheme.error) }
+        }
+    }
+    confirmar?.let { nuevo ->
+        AlertDialog(
+            onDismissRequest = { confirmar = null },
+            title = { Text(if (nuevo == Estado.EN_CURSO) "¿Empezar la montería?" else "¿Terminar la montería?") },
+            text = { Text(if (nuevo == Estado.EN_CURSO) "Todos empezarán a compartir su posición. Después ya no se puede sortear." else "Se deja de compartir la posición. Podréis repasarla durante 30 días.") },
+            confirmButton = { TextButton({ confirmar = null; ejecutar { Nube.cambiarEstado(e.monteria.id, nuevo.clave) } }) {
+                Text(if (nuevo == Estado.EN_CURSO) "Empezar" else "Terminar") } },
+            dismissButton = { TextButton({ confirmar = null }) { Text("Cancelar") } },
+        )
+    }
+    if (salir) AlertDialog(
+        onDismissRequest = { salir = false },
+        title = { Text("¿Salirte de la montería?") },
+        text = { Text("Dejas de estar en ella. Puedes volver a entrar con el código.") },
+        confirmButton = { TextButton({
+            salir = false
+            val yo = e.yo ?: return@TextButton
+            ejecutar { Nube.quitarParticipante(yo.id); onSalida() }
+        }) { Text("Salirme") } },
+        dismissButton = { TextButton({ salir = false }) { Text("Cancelar") } },
+    )
+}

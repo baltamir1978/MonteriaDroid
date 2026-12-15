@@ -62,6 +62,28 @@ if (orden === 'colocar') {
   console.log(`colocado ${app.nombre} en el puesto 1 y montería en curso`)
   process.exit(0)
 }
+if (orden === 'papeleta') {
+  // Abre el sorteo con papeleta (la app, cazadora sin puesto, debe poder sacar el suyo).
+  const org = await cliente(s.org)
+  await rpc(org, 'preparar_sorteo', { monteria: s.id, modo: 'papeleta', abierto: true })
+  console.log('sorteo con papeleta abierto')
+  process.exit(0)
+}
+if (orden === 'empezar') {
+  const org = await cliente(s.org)
+  await rpc(org, 'cambiar_estado', { monteria: s.id, estado: 'en_curso' })
+  console.log('en curso')
+  process.exit(0)
+}
+if (orden === 'armada') {
+  // El postor escribe en el chat de su armada.
+  const pos = await cliente(s.pos)
+  const { data: ar } = await pos.sb.from('armadas').select('id').single()
+  const { data: p } = await pos.sb.from('participantes').select('id').eq('nombre', 'Postor Juan').single()
+  const { error } = await pos.sb.from('mensajes').insert({ monteria_id: s.id, armada_id: ar.id, participante_id: p.id, aviso: 'tirar' })
+  console.log(error ? error.message : 'el postor avisa a su armada: se puede tirar')
+  process.exit(0)
+}
 if (orden === 'mover') {
   // El postor y el perrero se mueven por la mancha durante N vueltas de 5 s.
   const pos = await cliente(s.pos), per = await cliente(s.per)
@@ -80,4 +102,4 @@ if (orden === 'mirar') {
   console.log(JSON.stringify({ estado: e.k.e, participantes: e.p, rastro: e.ra }, null, 1))
   process.exit(0)
 }
-console.log('orden: preparar | colocar | mover [vueltas] | mirar')
+console.log('orden: preparar | colocar | papeleta | empezar | armada | mover [vueltas] | mirar')

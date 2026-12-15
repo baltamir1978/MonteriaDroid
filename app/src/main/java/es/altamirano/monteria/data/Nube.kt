@@ -104,6 +104,105 @@ object Nube {
         rpc("quitar_participante", buildJsonObject { put("participante", participante) })
     }
 
+    // ---- La mancha: marcas y armadas (tablas que la app escribe directamente; las reglas dejan sólo a
+    // organizador y postores) ----
+
+    /** Una marca nueva: `geometria` en GeoJSON (lon, lat). Devuelve su id. */
+    suspend fun crearMarca(monteria: String, tipo: String, geometria: JsonObject, numero: Int? = null,
+                           armada: String? = null, nombre: String? = null): String {
+        sesion()
+        return cliente.postgrest.from("marcas").insert(buildJsonObject {
+            put("monteria_id", monteria); put("tipo", tipo); put("geometria", geometria)
+            if (numero != null) put("numero", numero)
+            if (armada != null) put("armada_id", armada)
+            if (nombre != null) put("nombre", nombre)
+        }) { select(Columns.list("id")) }.decodeSingle<JsonObject>().getValue("id").let { (it as JsonPrimitive).content }
+    }
+
+    /** Cambia campos de una marca (`cambios` con los nombres de columna: numero, armada_id, plazas, geometria…). */
+    suspend fun cambiarMarca(id: String, cambios: JsonObject) {
+        sesion()
+        cliente.postgrest.from("marcas").update(cambios) { filter { eq("id", id) } }
+    }
+
+    suspend fun borrarMarca(id: String) {
+        sesion()
+        cliente.postgrest.from("marcas").delete { filter { eq("id", id) } }
+    }
+
+    suspend fun crearArmada(monteria: String, nombre: String, color: String) {
+        sesion()
+        cliente.postgrest.from("armadas").insert(buildJsonObject {
+            put("monteria_id", monteria); put("nombre", nombre); put("color", color)
+        })
+    }
+
+    suspend fun cambiarArmada(id: String, nombre: String, color: String) {
+        sesion()
+        cliente.postgrest.from("armadas").update(buildJsonObject { put("nombre", nombre); put("color", color) }) {
+            filter { eq("id", id) }
+        }
+    }
+
+    suspend fun borrarArmada(id: String) {
+        sesion()
+        cliente.postgrest.from("armadas").delete { filter { eq("id", id) } }
+    }
+
+    suspend fun nombrarPostor(armada: String, participante: String, postor: Boolean) {
+        rpc("nombrar_postor", buildJsonObject { put("armada", armada); put("participante", participante); put("postor", postor) })
+    }
+
+    // ---- Gente y puestos ----
+
+    suspend fun asignarRol(participante: String, rol: String) {
+        rpc("asignar_rol", buildJsonObject { put("participante", participante); put("rol", rol) })
+    }
+
+    /** Pone a alguien en un puesto (o se lo quita con `puesto` null). */
+    suspend fun asignarPuesto(participante: String, puesto: String?, fijo: Boolean = false) {
+        rpc("asignar_puesto", buildJsonObject {
+            put("participante", participante); put("puesto", puesto); put("fijo", fijo)
+        })
+    }
+
+    /** Sorteo de una vez; devuelve cuántos puestos ha repartido. */
+    suspend fun sortear(monteria: String, rehacer: Boolean): Int =
+        rpc("sortear", buildJsonObject { put("monteria", monteria); put("rehacer", rehacer) }).trim().toIntOrNull() ?: 0
+
+    suspend fun prepararSorteo(monteria: String, modo: String, abierto: Boolean) {
+        rpc("preparar_sorteo", buildJsonObject { put("monteria", monteria); put("modo", modo); put("abierto", abierto) })
+    }
+
+    /** Saca mi papeleta: devuelve el puesto que me ha tocado. */
+    suspend fun sacarPuesto(monteria: String): String =
+        rpc("sacar_puesto", buildJsonObject { put("monteria", monteria) }).trim().trim('"')
+
+    suspend fun cambiarTelefonoSos(monteria: String, telefono: String?) {
+        rpc("cambiar_telefono_sos", buildJsonObject { put("monteria", monteria); put("telefono", telefono) })
+    }
+
+    // ---- Chat ----
+
+    /** Un mensaje o un aviso, al general (`armada` null) o a una armada; con mi posición si la hay. */
+    suspend fun enviarMensaje(monteria: String, yo: String, armada: String?, texto: String?, aviso: String?,
+                              lat: Double? = null, lon: Double? = null) {
+        sesion()
+        cliente.postgrest.from("mensajes").insert(buildJsonObject {
+            put("monteria_id", monteria); put("participante_id", yo)
+            if (armada != null) put("armada_id", armada)
+            if (texto != null) put("texto", texto)
+            if (aviso != null) put("aviso", aviso)
+            if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
+        })
+    }
+
+    /** El catálogo de avisos (botones de un toque), en orden. */
+    suspend fun tiposAviso(): List<JsonObject> {
+        sesion()
+        return cliente.postgrest.from("tipos_aviso").select { order("orden", Order.ASCENDING) }.decodeList<JsonObject>()
+    }
+
     /** El mensaje de un error de la base de datos, para enseñarlo («código no válido»…). */
     fun explicar(e: Throwable): String {
         val m = e.message.orEmpty()
@@ -113,6 +212,13 @@ object Nube {
             "sin armada o sin postor" in m -> Regex("""(\d+) puestos sin armada o sin postor""").find(m)
                 ?.let { "Hay ${it.groupValues[1]} puestos sin armada o sin postor" } ?: "Hay puestos sin armada o sin postor"
             "tiene que quedar un organizador" in m -> "Tiene que quedar un organizador"
+            "el sorteo es antes de empezar" in m -> "El sorteo es antes de empezar la montería"
+            "el sorteo no está abierto" in m -> "El organizador aún no ha abierto el sorteo"
+            "no quedan puestos libres" in m -> "No quedan puestos libres"
+            "ya tienes puesto" in m -> "Ya tienes puesto"
+            "no es un puesto de esta montería" in m -> "Ese puesto no es de esta montería"
+            "tiene que ser postor u organizador" in m -> "Para llevar una armada tiene que ser postor u organizador"
+            "row-level security" in m || "no permitido" in m || "42501" in m -> "No tienes permiso para hacer eso"
             "Unable to resolve host" in m || "UnknownHost" in m || "timeout" in m.lowercase() ->
                 "Sin conexión con el servidor"
             else -> m.lineSequence().firstOrNull()?.take(160) ?: "Error"
