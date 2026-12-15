@@ -21,20 +21,26 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
   `Tools/probar-bd.sh` (133 comprobaciones de permisos, en una transacción que se deshace) y
   `Tools/probar-directo.sh` (siete clientes anónimos reales contra Realtime; borra lo que crea).
   Las dos pasan.
-- **App 0.1.0** (15-dic-2026, `versionCode` 1): inicio (mis monterías, crear, unirme con código o
-  QR), la montería en el mapa (topográfico u ortofoto del IGN; puestos con el color de su armada,
-  lindes, reunión, la gente que me toca ver con su rastro, desvaída si su posición tiene más de
-  3 min), la lista de gente, invitar con QR, empezar y terminar (organizador) y el envío de la
-  posición cada 15 s mientras está en curso (`EnvioService`).
-  Probada en el emulador de plex (debug y release con R8, `-Pabis=x86_64`) contra Supabase con
-  compañeros simulados (`Tools/probar-directo/simular.mjs` y `bot.mjs`): entrar con el código en
-  minúsculas, recibir en directo el paso a «en curso» y el puesto asignado, ver al postor de su
-  armada y no al perrero (cazador), crear, invitar, empezar, recibir la posición de un cazador
-  (organizadora) y terminar (el servicio se para solo).
-  **Sin probar en el móvil**: el mapa de verdad (en el emulador sin ventana las capturas salen
-  negras o congeladas: los **rótulos** del mapa, nombres y números de puesto, no se han podido
-  ver), leer el QR con la cámara, el envío con la pantalla apagada, y qué pasa al perder y
-  recuperar la red (la app vuelve a pedir `estado()` al reconectar el WebSocket).
+- **App 0.2.0** (15-dic-2026, `versionCode` 2). Encima de la 0.1.0 (crear/unirse, mapa en directo,
+  envío cada 15 s en curso): preparar la mancha (mantener pulsado el mapa: puesto, reunión, linde
+  punto a punto; tocar un puesto: número, armada, doblado, poner a alguien, mover, borrar), armadas
+  con color y postores (hoja «Mancha»), gente (rol, puesto fijo o no, echar), sorteo de una vez o
+  con papeleta («Sacar mi puesto»), chat general y de armada con avisos de un toque, notificaciones
+  (canal «urgentes» con sonido de alarma), «Necesito ayuda» con SMS al teléfono de SOS si no sale en
+  10 s y el 112, «tu puesto» con distancia y flecha, teléfono de SOS y salirse (hoja «Montería»),
+  bajar el mapa de la mancha (regiones de MapLibre con los estilos publicados en `estilos/`) e
+  icono nuevo (`Tools/generar_icono.py`: cuerna de venado con la diana de un puesto).
+  Probada en el emulador (debug y release con R8) con compañeros simulados (`simular.mjs`,
+  `bot.mjs`): organizadora (crear, puestos, reunión, linde, armada, postor, sorteo, empezar, aviso
+  de otro como notificación, chat, ayuda enviada y, en modo avión, ofrecer SMS y 112; al volver la
+  red llega lo que se mandó mientras tanto) y cazadora (papeleta, «tu puesto» a 345 m al E, aviso
+  urgente de su postor). Al probar se arregló que lo cambiado mientras se reenganchaban los canales
+  se perdía: ahora `Directo` pide `estado()` cada vez que el canal `c:` vuelve a suscribirse.
+  **Sin probar en el móvil**: los rótulos del mapa (las capturas del emulador salen negras), la
+  cámara del QR, la pantalla apagada, ver el mapa bajado sin red y el sonido de los avisos urgentes.
+- **Ojo con los datos**: desde el 15-dic-2026 hay monterías de verdad de Bruno en Supabase. Al
+  limpiar después de probar, borrar **sólo** lo que hayan creado las pruebas (por id o por nombre),
+  nunca todo.
 
 ## Backend: Supabase
 

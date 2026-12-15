@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icono.png" width="128" alt="Icono de Montería"></p>
+
 # Montería
 
 App para organizar monterías y batidas con los amigos: el organizador prepara la mancha (lindes,
@@ -13,16 +15,33 @@ señal y usa mapas descargados de antemano.
 El APK de la última versión está en [Releases](https://github.com/baltamir1978/MonteriaDroid/releases/latest)
 (Android 12 o posterior; no necesita Google, funciona en GrapheneOS).
 
+## Qué hace
+
+- **Monterías**: crear una o unirse con su código de 6 letras o su QR.
+- **La mancha**: el organizador y los postores ponen puestos (doblados si hace falta), el punto de
+  reunión y las lindes manteniendo pulsado el mapa, y crean las armadas con sus postores (una armada
+  puede tener varios y un postor llevar varias).
+- **Puestos**: sorteo de una vez o sacando papeleta cada cazador en su móvil, con puestos fijos que no
+  entran; el organizador los cambia a mano siempre y el postor dentro de sus armadas. Cada cambio
+  queda en el chat.
+- **En directo**: cada uno ve en el mapa a quien le toca según su rol (los cazadores a los de los
+  puestos y a los postores de su armada; perreros y ojeadores, también entre sí; organizador y
+  postores, a todos), con su rastro. Tu puesto, con la distancia y una flecha.
+- **Chat y avisos**: general y de cada armada, con avisos de un toque (pieza abatida, perro suelto,
+  armada colocada, se puede tirar…) que suenan aunque el móvil esté en el bolsillo.
+- **Necesito ayuda**: llega a todos con tu posición; si no sale por internet, la app ofrece mandarlo
+  por SMS al teléfono de la montería y llamar al 112.
+- **Sin cobertura**: el mapa de la zona se baja antes de salir, y todo está pensado para 2G
+  (mensajes compactos, una sola conexión, lo perdido se pide al volver la red).
+
+Mapas del Instituto Geográfico Nacional (topográfico y ortofoto).
+
 ## Estado
 
-**0.1.0** (15-dic-2026): crear una montería o unirse con su código o su QR, y el mapa topográfico o
-la ortofoto del IGN con la mancha (puestos con el color de su armada, lindes) y la posición en
-directo de quien te toca ver. El organizador la empieza y la termina; mientras está en curso, el
-móvil comparte su posición con la pantalla apagada.
-
-La base de datos ya tiene armadas con sus postores, sorteo de puestos (de una vez o sacando
-papeleta, con puestos fijos), chat general y de armada, avisos y quién ve a quién configurable:
-llegan a la app en las próximas versiones. Después vendrá la de iPhone.
+**0.2.0** (15-dic-2026). Probada en el emulador contra el servidor con compañeros simulados; falta la
+primera montería de verdad. Lo siguiente: el envío de la posición adaptado a si te mueves o estás
+quieto en el puesto y guardarla sin cobertura, y la tabla de quién ve a quién desde la app. Después,
+la versión de iPhone.
 
 ## Cómo está hecha
 

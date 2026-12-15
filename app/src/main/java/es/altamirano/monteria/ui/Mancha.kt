@@ -399,7 +399,7 @@ private fun DescargaMapa(e: EstadoMonteria) {
                 }
             }
             FilledTonalButton({ Mapas.bajar(context, e.monteria.id, caja, capa) }, enabled = d == null || d.terminada || d.error != null) {
-                Icon(Icons.Default.CloudDownload, null)
+                Icon(Icons.Default.CloudDownload, "Descargar ${capa.nombre}")
             }
         }
     }
