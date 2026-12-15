@@ -21,7 +21,20 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
   `Tools/probar-bd.sh` (133 comprobaciones de permisos, en una transacción que se deshace) y
   `Tools/probar-directo.sh` (siete clientes anónimos reales contra Realtime; borra lo que crea).
   Las dos pasan.
-- **App: sin empezar.** Plan aprobado por Bruno el 15-dic-2026 (abajo).
+- **App 0.1.0** (15-dic-2026, `versionCode` 1): inicio (mis monterías, crear, unirme con código o
+  QR), la montería en el mapa (topográfico u ortofoto del IGN; puestos con el color de su armada,
+  lindes, reunión, la gente que me toca ver con su rastro, desvaída si su posición tiene más de
+  3 min), la lista de gente, invitar con QR, empezar y terminar (organizador) y el envío de la
+  posición cada 15 s mientras está en curso (`EnvioService`).
+  Probada en el emulador de plex (debug y release con R8, `-Pabis=x86_64`) contra Supabase con
+  compañeros simulados (`Tools/probar-directo/simular.mjs` y `bot.mjs`): entrar con el código en
+  minúsculas, recibir en directo el paso a «en curso» y el puesto asignado, ver al postor de su
+  armada y no al perrero (cazador), crear, invitar, empezar, recibir la posición de un cazador
+  (organizadora) y terminar (el servicio se para solo).
+  **Sin probar en el móvil**: el mapa de verdad (en el emulador sin ventana las capturas salen
+  negras o congeladas: los **rótulos** del mapa, nombres y números de puesto, no se han podido
+  ver), leer el QR con la cámara, el envío con la pantalla apagada, y qué pasa al perder y
+  recuperar la red (la app vuelve a pedir `estado()` al reconectar el WebSocket).
 
 ## Backend: Supabase
 
@@ -128,6 +141,29 @@ En el monte puede haber sólo GPRS/EDGE: 20-200 kbit/s, medio segundo o más de 
 
 Cálculo (20 personas, montería de 5 h): el organizador, que ve a todos, ~7 KB/min (~1 kbit/s),
 unos 2 MB; un cazador, ~2 KB/min, menos de 1 MB. Cabe de sobra en GPRS.
+
+## Cómo está hecha la app
+
+- `core/` (Kotlin puro, `ModeloTest` y `CodigoTest`): `EstadoMonteria` se construye con `estado()` y
+  se pone al día con los eventos compactos (`aplicar`), sabe qué canales me tocan (`canales`) y a
+  quién veo (`veo`); `Codigo` lee el QR (`MONTERIA:<código>`) o el código escrito a mano.
+- `data/Nube`: el cliente de Supabase (OkHttp, sesión anónima guardada, latido de Realtime a 30 s)
+  y las llamadas. `data/Directo`: la montería abierta, en la aplicación (la usan el mapa y el
+  servicio): carga, se une sólo a los canales que tocan, y al reconectar pide lo cambiado.
+  `data/EnvioService`: servicio en primer plano tipo `location`, lo arranca la pantalla de la
+  montería con la app delante y se para solo cuando deja de estar en curso. `data/Gps`: por
+  demanda, `LocationManager` (sin Google).
+- `map/`: `Estilos` (topográfico y ortofoto del IGN, copiados de GpsDroid), `Capas` (GeoJSON de
+  lindes, rastros, puestos y gente), `Colores`.
+- Probar en el emulador de plex: `docker run -d --name emu --device /dev/kvm --group-add 993
+  --network host -v $HOME/Android:$HOME/Android -v $HOME/.android:$HOME/.android -e HOME=$HOME
+  --user $(id -u):$(id -g) emu-android:local $HOME/Android/Sdk/emulator/emulator -avd prueba
+  -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics -read-only`.
+  La posición: `adb shell appops set com.android.shell android:mock_location allow` y
+  `adb shell cmd location providers add-test-provider gps` / `set-test-provider-enabled gps true` /
+  `set-test-provider-location gps --location 39.2,-4.1` (`adb emu geo fix` no hace nada ahí).
+  Al acabar, borrar en Supabase lo que hayan creado las pruebas.
+- Firma: `~/.android/claves/monteria-release.{jks,properties}` (creada el 15-dic-2026).
 
 ## Plan de la app (aprobado el 15-dic-2026)
 
