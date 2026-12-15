@@ -1,0 +1,7 @@
+{
+  "name": "monteria-probar-directo",
+  "private": true,
+  "type": "module",
+  "description": "Prueba de punta a punta del tiempo real de Montería (ver probar-directo.mjs)",
+  "dependencies": { "@supabase/supabase-js": "2.120.0" }
+}
