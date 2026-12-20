@@ -150,7 +150,18 @@ object Salida {
         for ((monteria, cola) in _posiciones.value) {
             if (cola.isEmpty()) continue
             runCatching { Nube.enviarPosiciones(monteria, cola) }.fold(
-                onSuccess = { cerrojo.withLock { _posiciones.update { it - monteria }; guardarPosiciones(monteria) } },
+                // Sólo se quitan las que han salido: un punto que entró en la cola mientras se
+                // mandaba el lote se borraba con él sin haberse enviado.
+                onSuccess = {
+                    cerrojo.withLock {
+                        val enviadas = cola.toSet()
+                        _posiciones.update { m ->
+                            val quedan = m[monteria].orEmpty().filterNot { it in enviadas }
+                            if (quedan.isEmpty()) m - monteria else m + (monteria to quedan)
+                        }
+                        guardarPosiciones(monteria)
+                    }
+                },
                 onFailure = { e ->
                     if (!Nube.esDeRed(e)) cerrojo.withLock { _posiciones.update { it - monteria }; guardarPosiciones(monteria) }
                 },

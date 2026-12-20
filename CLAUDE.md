@@ -14,6 +14,12 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
 
 ## Estado
 
+**0.3.1 (20-dic-2026; sin probar en el móvil): arreglos de la revisión general del código.**
+- **Compartir la posición sobrevive a que el sistema mate la app**: al rearrancar el servicio sin intent se recupera la montería guardada (`Prefs.abierta`) y se vuelve a abrir; antes se paraba y se dejaba de compartir sin avisar. Si Android no deja volver al primer plano con la ubicación, sale la notificación «Ya no se comparte tu posición». Y mientras el estado aún se está cargando (sin cobertura) el servicio no se para.
+- **Cola de posiciones**: al vaciarla sólo se quitan las enviadas; un punto que entraba durante el envío se perdía.
+- **Topes en la base de datos** (migración `20261220120000_limites`, aplicada el 20-dic-2026): geometría de una marca ≤ 100 kB, 2.000 marcas por montería y 20 monterías creadas por persona y día. Con la llave pública cualquiera podía llenar la base de datos.
+- Sin hacer, para decidir: límite de intentos en `unirse` y «cerrar la entrada» con la montería en curso; un segundo organizador por si el primero pierde su sesión anónima; avisos urgentes por push; si un expulsado sigue recibiendo Realtime hasta reconectar (sin comprobar).
+
 - **Base de datos hecha y probada** (15-dic-2026). Una sola migración,
   `20261215200000_monteria`: el 15-dic-2026 se rehízo desde cero (sin datos reales) para pasar de
   «cacería» a «montería» y añadir armadas y sorteo; `supabase/reset-previo.sql` es lo que borró el
@@ -62,6 +68,7 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
   `~/.config/monteria/supabase.env` de plex (`600`), **nunca en el repositorio**.
 - Inicio de sesión **anónimo** (activado en el panel): cada móvil es un usuario sin correo.
 - Realtime con **sólo canales privados** (`private_only`, puesto por la API de gestión).
+- En el `plex` de ahora (el Acer, desde el 20-dic-2026) **no está la CLI de Supabase**: la migración `limites` se aplicó con `psql` por Docker, como hace `Tools/probar-bd.sh`, en una transacción y apuntándola en `supabase_migrations.schema_migrations`. Con la CLI instalada:
 - CLI de Supabase en `~/.local/bin/supabase` (3.6.0). Subir migraciones:
   `set -a; . ~/.config/monteria/supabase.env; set +a; supabase db push --remote --yes -p "$SUPABASE_DB_PASSWORD"`.
   Antes, `Tools/probar-bd.sh` (prueba las migraciones que aún no están aplicadas).

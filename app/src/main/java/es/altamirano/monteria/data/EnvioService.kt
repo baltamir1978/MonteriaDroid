@@ -37,9 +37,18 @@ class EnvioService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        val monteria = intent?.getStringExtra(EXTRA_MONTERIA) ?: Directo.abiertaId
+        // Si el sistema mató la app y rearranca el servicio (`START_STICKY`), no hay intent ni
+        // montería abierta en memoria: se recupera la guardada. Antes el servicio se paraba aquí y
+        // se dejaba de compartir la posición sin que nadie se enterase.
+        val monteria = intent?.getStringExtra(EXTRA_MONTERIA) ?: Directo.abiertaId ?: Prefs(this).abierta
         if (monteria == null) { stopSelf(); return START_NOT_STICKY }
-        startForeground(NOTIFICACION, notificacion(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        // Rearrancado desde el fondo, Android puede no dejar volver al primer plano con la
+        // ubicación: entonces se dice, para que se abra la app y vuelva a compartir.
+        val enPrimerPlano = runCatching {
+            startForeground(NOTIFICACION, notificacion(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        }.isSuccess
+        if (!enPrimerPlano) { avisarParado(); stopSelf(); return START_NOT_STICKY }
+        if (Directo.abiertaId != monteria) Directo.abrir(monteria)
         Gps.acquire("envio")
         Datos.empezar(this, monteria)
         bucle?.cancel()
@@ -61,11 +70,16 @@ class EnvioService : LifecycleService() {
             // Vigilar que siga en curso (si no, a los 10 s se para) y refrescar la notificación.
             while (isActive) {
                 delay(10_000)
-                val e = Directo.estado.value
-                if (e == null || e.monteria.id != monteria || e.monteria.estado != Estado.EN_CURSO) {
+                // Sin estado todavía (recién rearrancado y sin cobertura: se está cargando) no se
+                // para: sólo cuando se sabe que ya no está en curso o se ha salido de la montería.
+                fun fuera(): Boolean {
+                    if (Directo.abiertaId != monteria) return true
+                    val e = Directo.estado.value ?: return false
+                    return e.monteria.id != monteria || e.monteria.estado != Estado.EN_CURSO
+                }
+                if (fuera()) {
                     delay(10_000)
-                    val otra = Directo.estado.value
-                    if (otra == null || otra.monteria.id != monteria || otra.monteria.estado != Estado.EN_CURSO) break
+                    if (fuera()) break
                 }
                 actualizarNotificacion(monteria)
             }
@@ -82,6 +96,23 @@ class EnvioService : LifecycleService() {
             if (cola > 0) append(" · $cola sin enviar (sin cobertura)")
         }
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICACION, notificacion(texto)) }
+    }
+
+    /** El sistema no ha dejado seguir compartiendo: se avisa con una notificación que abre la app. */
+    private fun avisarParado() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CANAL_PARADO, "Posición sin compartir", NotificationManager.IMPORTANCE_HIGH))
+        val abrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        runCatching {
+            nm.notify(NOTIFICACION_PARADO, NotificationCompat.Builder(this, CANAL_PARADO)
+                .setSmallIcon(R.drawable.ic_notificacion)
+                .setContentTitle("Ya no se comparte tu posición")
+                .setContentText("Abre Montería para volver a compartirla")
+                .setAutoCancel(true)
+                .setContentIntent(abrir)
+                .build())
+        }
     }
 
     override fun onDestroy() {
@@ -113,6 +144,8 @@ class EnvioService : LifecycleService() {
     companion object {
         private const val CANAL = "envio"
         private const val NOTIFICACION = 1
+        private const val CANAL_PARADO = "envio_parado"
+        private const val NOTIFICACION_PARADO = 3
         private const val EXTRA_MONTERIA = "monteria"
 
         fun arrancar(context: Context, monteria: String) {

@@ -42,7 +42,7 @@ Mapas del Instituto Geográfico Nacional (topográfico y ortofoto).
 
 ## Estado
 
-**0.3.0** (15-dic-2026). Probada en el emulador contra el servidor con compañeros simulados; falta la
+**0.3.1** (20-dic-2026). Probada en el emulador contra el servidor con compañeros simulados; falta la
 primera montería de verdad. Después, la versión de iPhone.
 
 ## Cómo está hecha

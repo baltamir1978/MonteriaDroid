@@ -407,6 +407,16 @@ begin
 
     -- Quitar postores ----------------------------------------------------------------------
     perform pg_temp.como('org');
+
+    -- Topes contra el abuso ----------------------------------------------------------------
+    perform pg_temp.ok(pg_temp.falla(format($q$insert into public.marcas (monteria_id, tipo, geometria)
+        values (%L, 'otro', jsonb_build_object('type', 'LineString', 'coordinates',
+            (select jsonb_agg(jsonb_build_array(g, g)) from generate_series(1, 20000) g)))$q$, m)),
+                       'una marca con una geometría enorme no entra');
+    perform pg_temp.ok(not pg_temp.falla(format($q$insert into public.marcas (monteria_id, tipo, geometria)
+        values (%L, 'otro', jsonb_build_object('type', 'LineString', 'coordinates',
+            (select jsonb_agg(jsonb_build_array(g, g)) from generate_series(1, 500) g)))$q$, m)),
+                       'pero un linde de 500 puntos, sí');
     perform public.asignar_rol((ids ->> 'pos')::uuid, 'cazador');
     perform pg_temp.ok((select count(*) from public.armada_postores x where x.participante_id = (ids ->> 'pos')::uuid) = 0,
                        'quien deja de ser postor deja sus armadas');
