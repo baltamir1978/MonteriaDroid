@@ -79,6 +79,23 @@ begin
     perform pg_temp.como('ajeno');
     perform pg_temp.ok(pg_temp.falla($q$select public.unirse('ZZZZZZ', 'ajeno')$q$),
                        'un código que no existe no deja entrar');
+    -- Cerrar la entrada
+    perform pg_temp.como('caz1');
+    perform pg_temp.ok(pg_temp.falla(format('select public.cambiar_entrada(%L, false)', m)),
+                       'un cazador no cierra la entrada');
+    perform pg_temp.como('org');
+    perform public.cambiar_entrada(m, false);
+    perform pg_temp.ok((public.estado(m) -> 'k' ->> 'ea') = 'false', 'la entrada cerrada va en el estado');
+    perform pg_temp.como('ajeno');
+    perform pg_temp.ok(pg_temp.falla(format('select public.unirse(%L, %L)', cod, 'ajeno')),
+                       'con la entrada cerrada el código no deja entrar');
+    perform pg_temp.como('caz1');
+    perform public.unirse(cod, 'caz1');
+    perform pg_temp.ok(true, 'quien ya está dentro vuelve a entrar con la entrada cerrada');
+    perform pg_temp.como('org');
+    perform public.cambiar_entrada(m, true);
+    perform pg_temp.ok((public.estado(m) -> 'k' ->> 'ea') = 'true', 'y se vuelve a abrir');
+    perform pg_temp.como('ajeno');
     otra := public.crear_monteria('Otra', 'ajeno');
     perform pg_temp.ok((select count(*) from public.monterias) = 1, 'el ajeno sólo ve su montería');
     perform pg_temp.ok((select count(*) from public.participantes) = 1, 'el ajeno no ve a los de la otra');

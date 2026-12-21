@@ -14,8 +14,8 @@ android {
         applicationId = "es.altamirano.monteria"
         minSdk = 31          // Android 12
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
     }
 
     // La clave de release vive fuera del repositorio; sin ella la release sale sin firmar.

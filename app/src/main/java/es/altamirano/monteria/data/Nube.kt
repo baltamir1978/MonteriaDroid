@@ -182,6 +182,10 @@ object Nube {
         rpc("cambiar_telefono_sos", buildJsonObject { put("monteria", monteria); put("telefono", telefono) })
     }
 
+    suspend fun cambiarEntrada(monteria: String, abierta: Boolean) {
+        rpc("cambiar_entrada", buildJsonObject { put("monteria", monteria); put("abierta", abierta) })
+    }
+
     // ---- Quién ve a quién ----
 
     suspend fun cambiarVisibilidad(monteria: String, rolQueVe: String, rolVisto: String, visible: Boolean) {
@@ -240,7 +244,7 @@ object Nube {
         val m = e.message.orEmpty()
         return when {
             e is EnCola -> m
-            "código no válido" in m -> "Ese código no es de ninguna montería abierta"
+            "código no válido" in m -> "Ese código no es de ninguna montería abierta, o el organizador ha cerrado la entrada"
             "sólo el organizador" in m -> "Sólo puede hacerlo el organizador"
             "sin armada o sin postor" in m -> Regex("""(\d+) puestos sin armada o sin postor""").find(m)
                 ?.let { "Hay ${it.groupValues[1]} puestos sin armada o sin postor" } ?: "Hay puestos sin armada o sin postor"

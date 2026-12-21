@@ -72,6 +72,11 @@ class ModeloTest {
         e = e.aplicar("k", json("""{"e": "en_curso", "nombre": "La Solana", "fecha": "2026-12-20", "sos": "+34600000000", "sm": "boton", "sa": false}"""))
         assertEquals(Estado.EN_CURSO, e.monteria.estado)
         assertEquals("+34600000000", e.monteria.sos)
+        // La entrada: abierta mientras no digan otra cosa (los eventos antiguos no la traen).
+        assertEquals(true, e.monteria.entradaAbierta)
+        e = e.aplicar("k", json("""{"e": "en_curso", "sos": "+34600000000", "sm": "boton", "sa": false, "ea": false}"""))
+        assertEquals(false, e.monteria.entradaAbierta)
+        assertEquals("La Solana", e.monteria.nombre)
 
         // Me cambian de puesto (sin `puesto` = sin puesto) y de rol.
         e = e.aplicar("p", json("""{"id": "p4", "n": 4, "nombre": "Caz1", "rol": "perrero"}"""))

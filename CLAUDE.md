@@ -14,11 +14,17 @@ y en el código; **«armada»** para la línea de puestos; «mancha» para el te
 
 ## Estado
 
+**0.3.2 (21-dic-2026; sin probar en el móvil): cerrar la entrada.**
+- **Cerrar la entrada** (migración `20261221100000_entrada`, aplicada el 21-dic-2026): `monterias.entrada_abierta`, `public.cambiar_entrada(monteria, abierta)` sólo para organizadores, y `unirse` da «código no válido» (el mismo error que un código que no existe) a quien no estaba ya dentro. Va en el estado y en el evento `k` como `ea`; la app lo enseña como un interruptor en la hoja de la montería y, cerrada, quita el botón de invitar.
+- **Aviso de organizador único** en la hoja de la montería: si sólo hay uno y hay más gente, se le dice que nombre a otro en «Gente» (la base de datos ya lo permitía).
+- **Límite de intentos en `unirse`: no se hace, a propósito.** Un `pg_sleep` retiene conexiones del pooler y una tabla de intentos no sirve porque la excepción deshace el apunte. Con 32⁶ códigos (mil millones) y la entrada cerrada, no hace falta.
+- **Expulsados y Realtime**: la app deja los canales en cuanto llega su propio `p` con `x` (`canales()` queda vacío sin `yo`). Un cliente modificado podría seguir escuchando hasta que caduque su token, porque Realtime comprueba el permiso al entrar en el canal; sin comprobar en vivo.
+- **Avisos urgentes por push: no se puede sin Play Services** (FCM) o un servidor propio de push; hoy llegan por Realtime con el servicio de compartir posición en marcha, y el SOS tiene el SMS de reserva.
+
 **0.3.1 (20-dic-2026; sin probar en el móvil): arreglos de la revisión general del código.**
 - **Compartir la posición sobrevive a que el sistema mate la app**: al rearrancar el servicio sin intent se recupera la montería guardada (`Prefs.abierta`) y se vuelve a abrir; antes se paraba y se dejaba de compartir sin avisar. Si Android no deja volver al primer plano con la ubicación, sale la notificación «Ya no se comparte tu posición». Y mientras el estado aún se está cargando (sin cobertura) el servicio no se para.
 - **Cola de posiciones**: al vaciarla sólo se quitan las enviadas; un punto que entraba durante el envío se perdía.
 - **Topes en la base de datos** (migración `20261220120000_limites`, aplicada el 20-dic-2026): geometría de una marca ≤ 100 kB, 2.000 marcas por montería y 20 monterías creadas por persona y día. Con la llave pública cualquiera podía llenar la base de datos.
-- Sin hacer, para decidir: límite de intentos en `unirse` y «cerrar la entrada» con la montería en curso; un segundo organizador por si el primero pierde su sesión anónima; avisos urgentes por push; si un expulsado sigue recibiendo Realtime hasta reconectar (sin comprobar).
 
 - **Base de datos hecha y probada** (15-dic-2026). Una sola migración,
   `20261215200000_monteria`: el 15-dic-2026 se rehízo desde cero (sin datos reales) para pasar de

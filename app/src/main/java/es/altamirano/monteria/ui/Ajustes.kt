@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,7 +83,25 @@ fun MonteriaHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onQr
             Text(e.monteria.nombre, style = MaterialTheme.typography.titleLarge)
             Text("${e.monteria.fecha} · ${e.monteria.estado.texto} · código ${e.monteria.codigo}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onQr) { Icon(Icons.Default.QrCode2, null); Spacer(Modifier.width(8.dp)); Text("Invitar (QR y código)") }
+            val unicoOrganizador = e.miRol == Roles.ORGANIZADOR && e.participantes.values.count { it.rol == Roles.ORGANIZADOR } == 1
+            val abierta = e.monteria.estado != Estado.TERMINADA
+            if (e.monteria.entradaAbierta || !abierta) {
+                FilledTonalButton(onQr) { Icon(Icons.Default.QrCode2, null); Spacer(Modifier.width(8.dp)); Text("Invitar (QR y código)") }
+            } else Text("La entrada está cerrada: el código no deja entrar a nadie nuevo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (e.organizador() && abierta) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Entrada abierta", fontWeight = FontWeight.Bold)
+                        Text("Cuando estéis todos, ciérrala: nadie más podrá entrar con el código.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(e.monteria.entradaAbierta, { ejecutar { Nube.cambiarEntrada(e.monteria.id, it) } })
+                }
+                if (unicoOrganizador && e.participantes.size > 1) Text(
+                    "Eres el único organizador: si te quedas sin móvil o sin cobertura nadie puede empezar ni terminar la montería. Nombra a otro en «Gente».",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            }
 
             if (e.organizador()) {
                 HorizontalDivider()
@@ -129,7 +149,6 @@ fun MonteriaHoja(e: EstadoMonteria, ejecutar: (suspend () -> Unit) -> Unit, onQr
                 es.altamirano.monteria.data.Salida.mensajes.collectAsState().value.count { it.monteria == e.monteria.id }
             if (sinEnviar > 0) Text("$sinEnviar cosas sin enviar por falta de cobertura: saldrán solas al volver la red.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            val unicoOrganizador = e.miRol == Roles.ORGANIZADOR && e.participantes.values.count { it.rol == Roles.ORGANIZADOR } == 1
             if (!unicoOrganizador) TextButton({ salir = true }) { Text("Salirme de esta montería", color = MaterialTheme.colorScheme.error) }
         }
     }

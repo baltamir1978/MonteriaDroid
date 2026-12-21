@@ -57,6 +57,8 @@ data class Monteria(
     val sos: String? = null,
     val sorteoModo: String = "boton",
     val sorteoAbierto: Boolean = false,
+    /** Cerrada, el código ya no deja entrar a nadie nuevo. */
+    val entradaAbierta: Boolean = true,
     /** Mi `participantes.id` en esta montería. */
     val yo: String? = null,
     val empezada: Long? = null,
@@ -186,6 +188,7 @@ data class EstadoMonteria(
             sos = d.texto("sos"),
             sorteoModo = d.texto("sm") ?: monteria.sorteoModo,
             sorteoAbierto = d.entero("sa") == 1 || d["sa"]?.jsonPrimitive?.booleanOrNull == true,
+            entradaAbierta = d["ea"]?.jsonPrimitive?.booleanOrNull ?: monteria.entradaAbierta,
         ))
         "p" -> if (d.borrado()) copy(participantes = participantes.filterValues { it.id != d.texto("id") })
                else participanteDe(d)?.let { p -> copy(participantes = participantes + (p.n to p)) } ?: this
@@ -237,6 +240,7 @@ data class EstadoMonteria(
                 sos = k.texto("sos"),
                 sorteoModo = k.texto("sm") ?: "boton",
                 sorteoAbierto = k["sa"]?.jsonPrimitive?.booleanOrNull == true,
+                entradaAbierta = k["ea"]?.jsonPrimitive?.booleanOrNull != false,
                 yo = k.texto("yo"),
                 empezada = k.largo("empezada"),
                 terminada = k.largo("terminada"),
